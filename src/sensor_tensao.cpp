@@ -8,12 +8,12 @@
 #include "sensor_tensao.h"
 
 /* ---- Ajustes ---------------------------------------------------------------
- * Fator V da rede por V RMS no pino. PROVISORIO, ainda NAO calibrado: depende
- * do trimpot. Para calibrar: meca a tomada com o multimetro e multiplique
- * este valor por (V_multimetro / V_lido). Recalibre sempre que mexer no trimpot. */
-#define TENSAO_FATOR_V_POR_V  250.0f
+ * Fator V da rede por V RMS no pino. Calibrado com multimetro na tomada:
+ * 125,5 V <-> 174,5 mV RMS no pino (VCC 5 V, OUT --10k-- GPIO35). Depende do
+ * trimpot: se mexer nele, recalibre multiplicando por (V_multimetro / V_lido). */
+#define TENSAO_FATOR_V_POR_V  719.2f
 
-#define TENSAO_MINIMA_V  10.0f   /* abaixo disso reporta 0 (sem rede) */
+#define TENSAO_MINIMA_V  30.0f   /* abaixo disso reporta 0 (sem rede); ruido sem rede ~9 V */
 
 #define SENSOR_TENSAO_DEBUG 0
 /* ------------------------------------------------------------------------- */

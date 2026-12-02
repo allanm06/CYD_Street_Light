@@ -30,7 +30,16 @@ fator de potencia, entao o valor so da uma ideia da ordem de grandeza.
 
 O modulo ZMPT101B (VCC, OUT, GND, GND) esta sendo validado **sozinho**, com o firmware
 `teste_sensor`; ainda **nao** esta integrado no `medidor` (que segue publicando a tensao
-calculada acima). Codigo em `src/sensor_tensao.*` (GPIO35, fator ainda provisorio).
+calculada acima). Codigo em `src/sensor_tensao.*` (GPIO35).
+
+**Validado** com o firmware `teste_sensor` (VCC 5 V, OUT --10k-- GPIO35, trimpot na posicao atual):
+
+| Teste | Resultado |
+|---|---|
+| Sem rede | media ~2560 mV (bias), ruido ~11-12 mV RMS (~9 V convertido) -> reporta 0 V |
+| Com rede | senoide limpa 2290-2830 mV, ~174,5 mV RMS, sem saturar (folga ate 3100 mV ~ 140 V) |
+| Calibracao | multimetro 125,5 V -> `TENSAO_FATOR_V_POR_V = 719.2`; leituras 125,2-126,4 V (< 1 %) |
+| Limite de zero | `TENSAO_MINIMA_V = 30`: abaixo disso reporta 0 (margem sobre o ruido) |
 
 Ligacao (os bornes L/N ficam na rede 127 V: monte com a tomada desligada):
 

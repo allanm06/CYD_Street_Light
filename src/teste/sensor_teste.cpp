@@ -54,6 +54,16 @@ static void linha(const char *nome, uint8_t pino)
                   r.com_bias ? "bias" : "sem bias", r.saturado ? "  SATURADO" : "");
 }
 
+/* Valores convertidos com a calibracao (nova amostragem de cada sensor) */
+static void convertidos(void)
+{
+    float v = 0, i = 0;
+    bool ok_v = sensor_tensao_ler(&v);
+    bool ok_i = sensor_corrente_ler(&i);
+    Serial.printf("  => %s V   %s A\n", ok_v ? String(v, 1).c_str() : "SATURADO",
+                  ok_i ? String(i, 3).c_str() : "SATURADO");
+}
+
 void loop()
 {
     comandos();
@@ -67,4 +77,5 @@ void loop()
 
     linha("corrente", CORRENTE_PINO);
     linha("tensao", TENSAO_PINO);
+    convertidos();
 }
