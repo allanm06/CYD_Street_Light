@@ -8,11 +8,11 @@
 #include "sensor_corrente.h"
 
 /* ---- Ajustes ---------------------------------------------------------------
- * Fator A por V RMS no pino (depois do divisor 10k/20k). Calibrado com ferro
- * de solda 25 W / 127 V (~0,197 A), com o divisor ja montado. Para recalibrar:
- * com uma carga conhecida (ou alicate amperimetro) multiplique este valor por
- * (I_real / I_lido).                                                          */
-#define CORRENTE_FATOR_A_POR_V  0.404f
+ * Fator A por V RMS no pino (depois do divisor 10k/10k). Calibrado na placa
+ * soldada com ferro de solda 25 W / 127 V (~0,197 A <-> 209,7 mV RMS no pino).
+ * Para recalibrar: com uma carga conhecida (ou alicate amperimetro) multiplique
+ * este valor por (I_real / I_lido).                                           */
+#define CORRENTE_FATOR_A_POR_V  0.939f
 
 #define CORRENTE_MINIMA_A  0.02f   /* abaixo disso reporta 0 */
 

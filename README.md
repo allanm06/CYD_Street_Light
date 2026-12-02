@@ -31,13 +31,14 @@ Corrente (ZMCT103C / HW-670)         Tensao (ZMPT101B)
   VCC -- 5V                            VCC -- 5V
   GND -- GND                           GND -- GND   (os dois GND do modulo sao o mesmo)
   OUT --[10k]--+-- GPIO34              OUT --[10k]-- GPIO35   (sem resistor ao GND)
-               +--[20k]-- GND          L / N -- rede 127 V    (CUIDADO: tensao de rede)
+               +--[10k]-- GND          L / N -- rede 127 V    (CUIDADO: tensao de rede)
 ```
 
-- **Divisor da corrente (10k/20k)**: reduz o sinal a 2/3, entao com o modulo em 5 V o
-  pino nao passa de ~3,3 V. Use resistores de 1 %: a proporcao entra na calibracao.
+- **Divisor da corrente (10k/10k)**: reduz o sinal a 1/2, entao com o modulo em 5 V o
+  pino nao passa de ~2,5 V. Os dois resistores precisam ser iguais (de preferencia 1 %):
+  a proporcao entra na calibracao.
 - **10k da tensao**: sem resistor ao GND ele nao muda a escala; so limita a corrente para
-  dentro do pino se o OUT passar de 3,3 V. Nao acrescente um 20k aqui.
+  dentro do pino se o OUT passar de 3,3 V. Nao acrescente um resistor ao GND aqui.
 
 Se um dos sensores saturar o ADC, a medicao daquele segundo **nao e publicada** (nem a
 outra grandeza) e o motivo aparece no serial; assim nunca sai um valor errado.
@@ -71,11 +72,11 @@ Roteiro de validacao / recalibracao (`pio run -e teste_sensor -t upload`, linha 
 
 | Limite | Detalhe |
 |---|---|
-| Faixa | Com o ganho atual do trimpot: ~3,3 V de pico por A no pino (depois do divisor), ou seja, ate **~0,9 A**. Acima disso o ADC satura e a leitura e descartada. Para mais corrente, baixe o ganho no trimpot e recalibre. |
-| Correntes pequenas | Abaixo de ~150 mV o ADC da ESP32 nao distingue nada de 0 V: correntes abaixo de **~0,05 A** perdem precisao e abaixo de 0,02 A sao reportadas como 0. |
+| Faixa | Com o ganho atual do trimpot: ~1,6 V de pico por A no pino (depois do divisor), ou seja, ate **~1,9 A**. Acima disso o ADC satura e a leitura e descartada. Para mais corrente, baixe o ganho no trimpot e recalibre. |
+| Correntes pequenas | Abaixo de ~150 mV o ADC da ESP32 nao distingue nada de 0 V: correntes abaixo de **~0,1 A** perdem precisao (saem menores que o real) e abaixo de 0,02 A sao reportadas como 0. A lampada LED de 9 W (~0,07-0,10 A) le ~0,07 A; para cargas pequenas, passe o fio 2-3 voltas pelo furo do TC e divida o fator pelo numero de voltas. |
 | Meio ciclo | O OUT do modulo oscila em volta de 0 V e a ESP32 so le o semiciclo positivo. O RMS e calculado assumindo onda simetrica (senoide); cargas com corrente distorcida (fontes chaveadas, LED com driver barato) podem dar erro. |
-| Calibracao | `CORRENTE_FATOR_A_POR_V = 0.404`, feita com ferro de solda 25 W / 127 V nominal (~0,197 A) e o divisor 10k/20k montado, sem alicate amperimetro: erro de alguns %, conforme a tensao real da rede. Recalibre multiplicando o fator por `I_real / I_lido`. |
-| Tensao no pino | O divisor 10k/20k limita o pino a ~3,3 V com o OUT em 5 V. Sem o divisor, corrente muito acima da faixa pode danificar o GPIO34. |
+| Calibracao | `CORRENTE_FATOR_A_POR_V = 0.939`, feita na placa soldada (divisor 10k/10k) com ferro de solda 25 W / 127 V nominal (~0,197 A <-> 209,7 mV RMS no pino), sem alicate amperimetro: erro de alguns %, conforme a tensao real da rede. Recalibre multiplicando o fator por `I_real / I_lido`. |
+| Tensao no pino | O divisor 10k/10k limita o pino a ~2,5 V com o OUT em 5 V. Sem o divisor, corrente muito acima da faixa pode danificar o GPIO34. |
 | Pino | Precisa ser ADC1 (GPIO32-39): o ADC2 nao funciona com o Wi-Fi ligado. |
 
 ### Outras limitacoes
