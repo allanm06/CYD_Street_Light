@@ -26,6 +26,34 @@ e publicada no campo `tensao_v`. Nao e medicao: sem corrente publica 0 V. A carg
 atual e uma lampada LED 9 W / 127 V (FP >= 0,7, ~0,07-0,10 A); a conta ignora o
 fator de potencia, entao o valor so da uma ideia da ordem de grandeza.
 
+### Sensor de tensao ZMPT101B (em validacao)
+
+O modulo ZMPT101B (VCC, OUT, GND, GND) esta sendo validado **sozinho**, com o firmware
+`teste_sensor`; ainda **nao** esta integrado no `medidor` (que segue publicando a tensao
+calculada acima). Codigo em `src/sensor_tensao.*` (GPIO35, fator ainda provisorio).
+
+Ligacao (os bornes L/N ficam na rede 127 V: monte com a tomada desligada):
+
+```
+ZMPT101B VCC -- 5V/VIN
+ZMPT101B GND -- GND          (os dois GND do modulo sao o mesmo)
+ZMPT101B OUT --[10k]-- GPIO35
+```
+
+Em 5 V o OUT fica em volta de ~2,5 V e, com ganho alto no trimpot, passa de 3,3 V;
+o resistor de 10k limita a corrente para dentro do pino nesse caso.
+
+Roteiro de validacao (`pio run -e teste_sensor -t upload`, linha `tensao` no serial):
+
+1. **Sem rede** (L/N soltos): antes de ligar no GPIO, meca o OUT com o multimetro
+   (~2,5 V; acima de ~3,0 V nao ligue). Ja ligado: media ~2500 mV (`bias`), min ~ max,
+   RMS de poucos mV, sem `SATURADO`.
+2. **Com rede**: gire o trimpot ate sumir o `SATURADO` (max < ~3000 mV, min > ~200 mV).
+   No modo bruto (`r`) a onda deve ser uma senoide sem topos achatados.
+3. **Escala**: compare o RMS (mV) com o multimetro na tomada para obter o fator
+   `TENSAO_FATOR_V_POR_V`; o valor deve ficar estavel por minutos e cair para ~0
+   ao desligar a tomada.
+
 ### Limites do sensor de corrente
 
 | Limite | Detalhe |
@@ -43,7 +71,7 @@ fator de potencia, entao o valor so da uma ideia da ordem de grandeza.
   carga ajuste o valor, senao a tensao publicada fica errada.
 - **Sem potencia real / fator de potencia**: sem sensor de tensao nao da para medir a fase
   entre tensao e corrente; so corrente RMS.
-- **Rede fixa em 60 Hz** (`REDE_HZ` em `src/sensor_corrente.h`). Em rede de 50 Hz a janela
+- **Rede fixa em 60 Hz** (`REDE_HZ` em `src/adc_rms.h`). Em rede de 50 Hz a janela
   deixa de ter ciclos inteiros e a leitura oscila.
 - **Leitura bloqueante**: cada leitura de corrente ocupa o `loop()` por ~167 ms (10 ciclos)
   a cada segundo. O Wi-Fi e o DDS rodam em outras tasks e nao sao afetados.
@@ -54,7 +82,7 @@ fator de potencia, entao o valor so da uma ideia da ordem de grandeza.
 - **Modulo sem bias**: o OUT do HW-670 fica em 0 V sem corrente (nao em VCC/2 como em
   outros modulos ZMCT103C). Por isso a leitura usa so o semiciclo positivo.
 - **Piso do ADC**: com o pino em 0 V, `analogReadMilliVolts()` devolve ~142 mV, nao 0.
-  Leituras ate `CORRENTE_ZERO_MV` (150 mV) sao tratadas como 0 V.
+  Leituras ate `ZERO_MV` (150 mV, `src/adc_rms.cpp`) sao tratadas como 0 V.
 - **Dois ambientes**: `pio run` sem `-e` compila os dois. Gravar `teste_sensor` deixa a
   placa **sem Wi-Fi/DDS** ate gravar `medidor` de novo. No teste, digite `r` (amostras
   brutas, para o Serial Plotter) ou `s` (resumo) no monitor.
@@ -71,8 +99,10 @@ fator de potencia, entao o valor so da uma ideia da ordem de grandeza.
 | Caminho | Conteudo |
 |---|---|
 | `src/main.cpp` | Rede Wi-Fi (AP), leitura e publicador DDS |
-| `src/sensor_corrente.*` | Corrente RMS do modulo ZMCT103C (ADC1) |
-| `src/teste/sensor_teste.cpp` | Firmware de teste: tensao do sensor no serial (`-e teste_sensor`) |
+| `src/adc_rms.*` | Amostragem e RMS de sinal AC no ADC1 (comum aos sensores) |
+| `src/sensor_corrente.*` | Corrente RMS do modulo ZMCT103C (GPIO34) |
+| `src/sensor_tensao.*` | Tensao RMS do modulo ZMPT101B (GPIO35, em validacao) |
+| `src/teste/sensor_teste.cpp` | Firmware de teste: sinal dos dois sensores no serial (`-e teste_sensor`) |
 | `src/credenciais.h.example` | Modelo do nome/senha da rede criada |
 | `lib/StreetLightDDS` | Topico DDS (igual na branch da CYD) |
 | `lib/embeddedRTPS`, `lib/MicroCDR` | Copias das bibliotecas (ver "embeddedRTPS na ESP32") |
