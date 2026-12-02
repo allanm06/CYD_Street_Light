@@ -1,13 +1,18 @@
 /*
  * Sensor de corrente AC: modulo ZMCT103C de 3 pinos (HW-670: VCC, GND, OUT).
  *
- * Ligacao:  VCC -> alimentacao do modulo, GND -> GND, OUT -> CORRENTE_PINO.
+ * Ligacao (a calibracao ja inclui o divisor; nao mude os resistores):
+ *
+ *   VCC -- 5V          GND -- GND
+ *   OUT --[10k]--+-- CORRENTE_PINO
+ *                +--[20k]-- GND       (divisor 2/3: OUT max 5 V -> ~3,3 V no pino)
+ *
  * A fase (ou o neutro) da carga passa por dentro do furo do TC.
  *
  * O OUT desse modulo oscila em volta de 0 V (sem bias no meio da faixa), entao
  * a ESP32 so enxerga o semiciclo positivo; adc_rms.cpp detecta e trata isso.
- * Com o ganho atual do trimpot: ~3,3 V de pico por ampere, ou seja, cabe ate
- * ~0,9 A. Para mais corrente, baixe o ganho no trimpot e recalibre.
+ * Com o ganho atual do trimpot: ~3,3 V de pico por ampere NO PINO (depois do
+ * divisor), ou seja, cabe ate ~0,9 A. Para mais corrente, baixe o ganho no trimpot e recalibre.
  */
 #pragma once
 

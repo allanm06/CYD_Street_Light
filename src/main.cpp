@@ -18,6 +18,7 @@
 
 #include "sl_dds.h"
 #include "sensor_corrente.h"
+#include "sensor_tensao.h"
 
 #if __has_include("credenciais.h")
 #include "credenciais.h"
@@ -33,22 +34,25 @@ static_assert(sizeof(WIFI_PASS) - 1 >= 8 || sizeof(WIFI_PASS) == 1,
 
 #define AP_CANAL        6
 #define AP_MAX_CLIENTES 4
+/* Potencia de transmissao reduzida (padrao ~20 dBm): os picos de consumo das
+ * transmissoes entram no 5 V e geram ruido nas leituras dos sensores. A CYD
+ * fica perto do poste, entao o alcance menor nao atrapalha. */
+#define AP_POTENCIA_TX  WIFI_POWER_8_5dBm
 static const IPAddress AP_IP(192, 168, 4, 1);
 static const IPAddress AP_MASK(255, 255, 255, 0);
 
 /* Corrente: ZMCT103C (src/sensor_corrente.*).
- * Tensao: ainda sem sensor (sera feito depois). Por enquanto e CALCULADA a
- * partir da potencia nominal da carga: V = P / I. Nao e uma medicao; sem
- * corrente (carga desligada) publica 0 V. */
-#define CARGA_POTENCIA_W  9.0f    /* lampada LED 9 W / 127 V (FP >= 0,7) */
-
+ * Tensao:   ZMPT101B (src/sensor_tensao.*). */
 static bool ler_medicao(float *tensao_v, float *corrente_a)
 {
+    if (!sensor_tensao_ler(tensao_v)) {
+        Serial.println("Tensao: sinal saturou o ADC (baixe o ganho no trimpot do ZMPT101B)");
+        return false;
+    }
     if (!sensor_corrente_ler(corrente_a)) {
         Serial.println("Corrente: sinal saturou o ADC (corrente acima do limite)");
         return false;
     }
-    *tensao_v = *corrente_a > 0.0f ? CARGA_POTENCIA_W / *corrente_a : 0.0f;
     return true;
 }
 
@@ -88,6 +92,7 @@ static bool wifi_criar_rede(void)
         return false;
     }
     esp_wifi_set_ps(WIFI_PS_NONE);  /* sem economia de energia: multicast da descoberta DDS */
+    WiFi.setTxPower(AP_POTENCIA_TX);
     Serial.printf("Wi-Fi: rede \"%s\" criada (%s), canal %d, IP %s\n", WIFI_SSID,
                   senha ? "WPA2" : "aberta", AP_CANAL, WiFi.softAPIP().toString().c_str());
     return true;
@@ -99,6 +104,7 @@ void setup()
     delay(200);
 
     sensor_corrente_iniciar();
+    sensor_tensao_iniciar();
 
     if (!wifi_criar_rede()) {
         delay(3000);

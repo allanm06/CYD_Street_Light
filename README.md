@@ -17,20 +17,32 @@ As placas se descobrem por multicast dentro da rede da medidora.
 Topico `poste_medicao`, tipo `streetlight::Medicao` (IDL em `lib/StreetLightDDS/sl_dds.h`).
 
 A **corrente** e lida do modulo ZMCT103C de 3 pinos (HW-670: VCC, GND, OUT) no GPIO34
-(`src/sensor_corrente.*`: ligacao e calibracao no comentario). Para ver o sinal do
-sensor em tempo real no serial: `pio run -e teste_sensor -t upload`.
+(`src/sensor_corrente.*`), e a **tensao** do modulo ZMPT101B (VCC, OUT, GND, GND) no
+GPIO35 (`src/sensor_tensao.*`); as duas vao no topico DDS. Para ver o sinal dos
+sensores em tempo real no serial: `pio run -e teste_sensor -t upload`.
 
-A **tensao** ainda nao tem sensor (fica para depois). Por enquanto e **calculada**
-a partir da potencia nominal da carga, `V = CARGA_POTENCIA_W / I` (`src/main.cpp`),
-e publicada no campo `tensao_v`. Nao e medicao: sem corrente publica 0 V. A carga
-atual e uma lampada LED 9 W / 127 V (FP >= 0,7, ~0,07-0,10 A); a conta ignora o
-fator de potencia, entao o valor so da uma ideia da ordem de grandeza.
+### Ligacao
 
-### Sensor de tensao ZMPT101B (em validacao)
+Monte **exatamente** assim: as calibracoes ja incluem esses resistores. Mudar, tirar ou
+acrescentar um resistor muda a escala e exige recalibrar.
 
-O modulo ZMPT101B (VCC, OUT, GND, GND) esta sendo validado **sozinho**, com o firmware
-`teste_sensor`; ainda **nao** esta integrado no `medidor` (que segue publicando a tensao
-calculada acima). Codigo em `src/sensor_tensao.*` (GPIO35).
+```
+Corrente (ZMCT103C / HW-670)         Tensao (ZMPT101B)
+  VCC -- 5V                            VCC -- 5V
+  GND -- GND                           GND -- GND   (os dois GND do modulo sao o mesmo)
+  OUT --[10k]--+-- GPIO34              OUT --[10k]-- GPIO35   (sem resistor ao GND)
+               +--[20k]-- GND          L / N -- rede 127 V    (CUIDADO: tensao de rede)
+```
+
+- **Divisor da corrente (10k/20k)**: reduz o sinal a 2/3, entao com o modulo em 5 V o
+  pino nao passa de ~3,3 V. Use resistores de 1 %: a proporcao entra na calibracao.
+- **10k da tensao**: sem resistor ao GND ele nao muda a escala; so limita a corrente para
+  dentro do pino se o OUT passar de 3,3 V. Nao acrescente um 20k aqui.
+
+Se um dos sensores saturar o ADC, a medicao daquele segundo **nao e publicada** (nem a
+outra grandeza) e o motivo aparece no serial; assim nunca sai um valor errado.
+
+### Sensor de tensao ZMPT101B
 
 **Validado** com o firmware `teste_sensor` (VCC 5 V, OUT --10k-- GPIO35, trimpot na posicao atual):
 
@@ -41,18 +53,10 @@ calculada acima). Codigo em `src/sensor_tensao.*` (GPIO35).
 | Calibracao | multimetro 125,5 V -> `TENSAO_FATOR_V_POR_V = 719.2`; leituras 125,2-126,4 V (< 1 %) |
 | Limite de zero | `TENSAO_MINIMA_V = 30`: abaixo disso reporta 0 (margem sobre o ruido) |
 
-Ligacao (os bornes L/N ficam na rede 127 V: monte com a tomada desligada):
+Ligacao em "Ligacao" acima (monte com a tomada desligada). Em 5 V o OUT fica em volta
+de ~2,5 V e, com ganho alto no trimpot, passa de 3,3 V.
 
-```
-ZMPT101B VCC -- 5V/VIN
-ZMPT101B GND -- GND          (os dois GND do modulo sao o mesmo)
-ZMPT101B OUT --[10k]-- GPIO35
-```
-
-Em 5 V o OUT fica em volta de ~2,5 V e, com ganho alto no trimpot, passa de 3,3 V;
-o resistor de 10k limita a corrente para dentro do pino nesse caso.
-
-Roteiro de validacao (`pio run -e teste_sensor -t upload`, linha `tensao` no serial):
+Roteiro de validacao / recalibracao (`pio run -e teste_sensor -t upload`, linha `tensao` no serial):
 
 1. **Sem rede** (L/N soltos): antes de ligar no GPIO, meca o OUT com o multimetro
    (~2,5 V; acima de ~3,0 V nao ligue). Ja ligado: media ~2500 mV (`bias`), min ~ max,
@@ -67,27 +71,31 @@ Roteiro de validacao (`pio run -e teste_sensor -t upload`, linha `tensao` no ser
 
 | Limite | Detalhe |
 |---|---|
-| Faixa | Com o ganho atual do trimpot: ~3,3 V de pico por A, ou seja, ate **~0,9 A**. Acima disso o ADC satura e a leitura e descartada. Para mais corrente, baixe o ganho no trimpot e recalibre. |
+| Faixa | Com o ganho atual do trimpot: ~3,3 V de pico por A no pino (depois do divisor), ou seja, ate **~0,9 A**. Acima disso o ADC satura e a leitura e descartada. Para mais corrente, baixe o ganho no trimpot e recalibre. |
 | Correntes pequenas | Abaixo de ~150 mV o ADC da ESP32 nao distingue nada de 0 V: correntes abaixo de **~0,05 A** perdem precisao e abaixo de 0,02 A sao reportadas como 0. |
 | Meio ciclo | O OUT do modulo oscila em volta de 0 V e a ESP32 so le o semiciclo positivo. O RMS e calculado assumindo onda simetrica (senoide); cargas com corrente distorcida (fontes chaveadas, LED com driver barato) podem dar erro. |
-| Calibracao | `CORRENTE_FATOR_A_POR_V = 0.404`, feita com ferro de solda 25 W / 127 V nominal (~0,197 A), sem alicate amperimetro: erro de alguns %, conforme a tensao real da rede. Recalibre multiplicando o fator por `I_real / I_lido`. |
-| Tensao no pino | Com o modulo em 5 V, corrente muito acima da faixa pode levar o OUT acima de 3,3 V e danificar o GPIO34. |
+| Calibracao | `CORRENTE_FATOR_A_POR_V = 0.404`, feita com ferro de solda 25 W / 127 V nominal (~0,197 A) e o divisor 10k/20k montado, sem alicate amperimetro: erro de alguns %, conforme a tensao real da rede. Recalibre multiplicando o fator por `I_real / I_lido`. |
+| Tensao no pino | O divisor 10k/20k limita o pino a ~3,3 V com o OUT em 5 V. Sem o divisor, corrente muito acima da faixa pode danificar o GPIO34. |
 | Pino | Precisa ser ADC1 (GPIO32-39): o ADC2 nao funciona com o Wi-Fi ligado. |
 
 ### Outras limitacoes
 
-- **Tensao nao e medida**: `CARGA_POTENCIA_W` e fixo (9 W, lampada LED). Ao trocar a
-  carga ajuste o valor, senao a tensao publicada fica errada.
-- **Sem potencia real / fator de potencia**: sem sensor de tensao nao da para medir a fase
-  entre tensao e corrente; so corrente RMS.
+- **Sem potencia real / fator de potencia**: tensao e corrente sao lidas em momentos
+  diferentes e a corrente so tem o semiciclo positivo; so da para publicar os RMS.
 - **Rede fixa em 60 Hz** (`REDE_HZ` em `src/adc_rms.h`). Em rede de 50 Hz a janela
   deixa de ter ciclos inteiros e a leitura oscila.
-- **Leitura bloqueante**: cada leitura de corrente ocupa o `loop()` por ~167 ms (10 ciclos)
-  a cada segundo. O Wi-Fi e o DDS rodam em outras tasks e nao sao afetados.
+- **Leitura bloqueante**: tensao e corrente ocupam o `loop()` por ~167 ms cada (10 ciclos),
+  ~333 ms a cada segundo. O Wi-Fi e o DDS rodam em outras tasks e nao sao afetados.
 - **Um poste por medidora**: `POSTE_ID` fixo em `src/main.cpp`; a rede aceita ate 4 clientes.
 
 ## Peculiaridades
 
+- **Wi-Fi gera ruido nos sensores**: com a potencia padrao (~20 dBm) o ruido da tensao
+  sem rede chegava a ~50 mV RMS no pino (~35 V convertido) contra ~5 mV sem Wi-Fi. Por isso
+  o AP transmite com `AP_POTENCIA_TX = WIFI_POWER_8_5dBm` (`src/main.cpp`): sem rede a
+  leitura fica em 0 V e, com rede, a tensao varia ~2-3 V entre leituras (suficiente aqui).
+  Se a CYD nao alcancar a medidora, suba para 11 ou 13 dBm. Para mais precisao: capacitor
+  ceramico de 10 nF do GPIO ao GND em cada sensor (nao use 100 nF ou mais: atenua os 60 Hz).
 - **Modulo sem bias**: o OUT do HW-670 fica em 0 V sem corrente (nao em VCC/2 como em
   outros modulos ZMCT103C). Por isso a leitura usa so o semiciclo positivo.
 - **Piso do ADC**: com o pino em 0 V, `analogReadMilliVolts()` devolve ~142 mV, nao 0.
@@ -110,7 +118,7 @@ Roteiro de validacao (`pio run -e teste_sensor -t upload`, linha `tensao` no ser
 | `src/main.cpp` | Rede Wi-Fi (AP), leitura e publicador DDS |
 | `src/adc_rms.*` | Amostragem e RMS de sinal AC no ADC1 (comum aos sensores) |
 | `src/sensor_corrente.*` | Corrente RMS do modulo ZMCT103C (GPIO34) |
-| `src/sensor_tensao.*` | Tensao RMS do modulo ZMPT101B (GPIO35, em validacao) |
+| `src/sensor_tensao.*` | Tensao RMS do modulo ZMPT101B (GPIO35) |
 | `src/teste/sensor_teste.cpp` | Firmware de teste: sinal dos dois sensores no serial (`-e teste_sensor`) |
 | `src/credenciais.h.example` | Modelo do nome/senha da rede criada |
 | `lib/StreetLightDDS` | Topico DDS (igual na branch da CYD) |
