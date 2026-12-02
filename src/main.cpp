@@ -40,7 +40,7 @@ static const IPAddress AP_MASK(255, 255, 255, 0);
  * Tensao: ainda sem sensor (sera feito depois). Por enquanto e CALCULADA a
  * partir da potencia nominal da carga: V = P / I. Nao e uma medicao; sem
  * corrente (carga desligada) publica 0 V. */
-#define CARGA_POTENCIA_W  25.0f   /* ferro de solda 25 W usado nos testes */
+#define CARGA_POTENCIA_W  9.0f    /* lampada LED 9 W / 127 V (FP >= 0,7) */
 
 static bool ler_medicao(float *tensao_v, float *corrente_a)
 {

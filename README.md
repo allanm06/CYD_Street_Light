@@ -22,9 +22,9 @@ sensor em tempo real no serial: `pio run -e teste_sensor -t upload`.
 
 A **tensao** ainda nao tem sensor (fica para depois). Por enquanto e **calculada**
 a partir da potencia nominal da carga, `V = CARGA_POTENCIA_W / I` (`src/main.cpp`),
-e publicada no campo `tensao_v`. Nao e medicao: sem corrente publica 0 V, e como a
-calibracao da corrente partiu de 25 W / 127 V, com o ferro de solda o valor fica
-sempre perto de 127 V.
+e publicada no campo `tensao_v`. Nao e medicao: sem corrente publica 0 V. A carga
+atual e uma lampada LED 9 W / 127 V (FP >= 0,7, ~0,07-0,10 A); a conta ignora o
+fator de potencia, entao o valor so da uma ideia da ordem de grandeza.
 
 ### Limites do sensor de corrente
 
@@ -39,8 +39,8 @@ sempre perto de 127 V.
 
 ### Outras limitacoes
 
-- **Tensao nao e medida**: `CARGA_POTENCIA_W` e fixo (25 W, ferro de solda). Ao trocar a
-  carga (ex.: a lampada do poste) ajuste o valor, senao a tensao publicada fica errada.
+- **Tensao nao e medida**: `CARGA_POTENCIA_W` e fixo (9 W, lampada LED). Ao trocar a
+  carga ajuste o valor, senao a tensao publicada fica errada.
 - **Sem potencia real / fator de potencia**: sem sensor de tensao nao da para medir a fase
   entre tensao e corrente; so corrente RMS.
 - **Rede fixa em 60 Hz** (`REDE_HZ` em `src/sensor_corrente.h`). Em rede de 50 Hz a janela
