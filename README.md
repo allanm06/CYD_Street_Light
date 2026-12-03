@@ -51,7 +51,7 @@ outra grandeza) e o motivo aparece no serial; assim nunca sai um valor errado.
 |---|---|
 | Sem rede | media ~2560 mV (bias), ruido ~11-12 mV RMS (~9 V convertido) -> reporta 0 V |
 | Com rede | senoide limpa 2290-2830 mV, ~174,5 mV RMS, sem saturar (folga ate 3100 mV ~ 140 V) |
-| Calibracao | multimetro 125,5 V -> `TENSAO_FATOR_V_POR_V = 719.2`; leituras 125,2-126,4 V (< 1 %) |
+| Calibracao | protoboard: multimetro 125,5 V -> 719,2. Placa soldada, `medidor` com Wi-Fi: lia 130 V com o multimetro em 125 V -> `TENSAO_FATOR_V_POR_V = 691.5` |
 | Limite de zero | `TENSAO_MINIMA_V = 30`: abaixo disso reporta 0 (margem sobre o ruido) |
 
 Ligacao em "Ligacao" acima (monte com a tomada desligada). Em 5 V o OUT fica em volta
