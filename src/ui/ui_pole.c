@@ -4,9 +4,8 @@
  * Layout:
  *   [ Poste 01   * Online                     (wifi) ]  cabecalho
  *   [  Tensao (V)          ][  Corrente (A)         ]
- *   [                      ][                       ]
  *   [    127.4             ][    0.452              ]  valores grandes
- *   [                      ][  ~58 VA               ]
+ *   [ Potencia aparente                     57.6 VA ]  V x A
  *   [ DDS: poste_medicao                 Amostra #12 ]  rodape
  *
  * Fontes: Montserrat 12, 14, 18 e 48 (somente ASCII, sem acentos).
@@ -32,6 +31,7 @@ static struct {
     lv_obj_t *seq_lbl;
 
     tile_t tiles[T_COUNT];
+    lv_obj_t *power_lbl;
 
     ui_pole_data_t data;
     bool has_data;
@@ -162,8 +162,13 @@ static void render(bool stale)
     snprintf(buf, sizeof buf, a < 10.0f ? "%.3f" : "%.2f", a);
     lv_label_set_text(s.tiles[T_CURR].value, buf);
     lv_obj_set_style_text_color(s.tiles[T_CURR].value, stale ? COL_MUTED : COL_TEXT, 0);
-    snprintf(buf, sizeof buf, "~%.0f VA", d->voltage_v * a);
-    lv_label_set_text(s.tiles[T_CURR].note, buf);
+
+    /* Potencia aparente S = V x I (VA). Nao e a potencia real (W): tensao e
+     * corrente sao medidas em momentos diferentes, sem o fator de potencia. */
+    float va = d->voltage_v * a;
+    snprintf(buf, sizeof buf, va < 10.0f ? "%.2f" : va < 100.0f ? "%.1f" : "%.0f", va);
+    lv_label_set_text(s.power_lbl, buf);
+    lv_obj_set_style_text_color(s.power_lbl, stale ? COL_MUTED : COL_TEXT, 0);
 
     lv_label_set_text_fmt(s.seq_lbl, "Amostra #%lu", (unsigned long)d->seq);
 }
@@ -222,11 +227,35 @@ void ui_pole_create(const char *pole_name)
     lv_obj_set_width(body, lv_pct(100));
     lv_obj_set_flex_grow(body, 1);
     lv_obj_set_style_pad_all(body, 6, 0);
-    lv_obj_set_style_pad_column(body, 6, 0);
-    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_row(body, 6, 0);
+    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
 
-    tile_create(body, T_VOLT, "Tensao", "V");
-    tile_create(body, T_CURR, "Corrente", "A");
+    /* tensao e corrente lado a lado */
+    lv_obj_t *row = lv_obj_create(body);
+    style_plain(row);
+    lv_obj_set_width(row, lv_pct(100));
+    lv_obj_set_flex_grow(row, 1);
+    lv_obj_set_style_pad_column(row, 6, 0);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+
+    tile_create(row, T_VOLT, "Tensao", "V");
+    tile_create(row, T_CURR, "Corrente", "A");
+
+    /* potencia aparente: faixa inteira abaixo */
+    lv_obj_t *pw = lv_obj_create(body);
+    style_plain(pw);
+    lv_obj_set_size(pw, lv_pct(100), 40);
+    lv_obj_set_style_bg_opa(pw, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(pw, COL_CARD, 0);
+    lv_obj_set_style_radius(pw, 8, 0);
+    lv_obj_set_style_pad_hor(pw, 10, 0);
+    lv_obj_set_flex_flow(pw, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(pw, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(pw, 6, 0);
+    lv_obj_t *pt = label_create(pw, &lv_font_montserrat_14, COL_MUTED, "Potencia aparente");
+    lv_obj_set_flex_grow(pt, 1);
+    s.power_lbl = label_create(pw, &lv_font_montserrat_18, COL_MUTED, "--");
+    label_create(pw, &lv_font_montserrat_18, COL_ACCENT, "VA");
 
     /* rodape */
     lv_obj_t *ft = lv_obj_create(s.scr);
