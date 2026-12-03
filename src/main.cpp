@@ -119,19 +119,34 @@ static bool reason_is_auth_fail(uint8_t r)
 
 static void do_scan(void)
 {
-    int16_t n = WiFi.scanNetworks(false /*bloqueante*/, true /*ocultas*/);
-    if (n > 0) {
-        if (n > WIFI_MAX_APS) n = WIFI_MAX_APS;
-        for (int16_t i = 0; i < n; i++) {
-            strlcpy(s_aps[i].ssid, WiFi.SSID(i).c_str(), sizeof s_aps[i].ssid);
-            memcpy(s_aps[i].bssid, WiFi.BSSID(i), 6);
-            s_aps[i].rssi = WiFi.RSSI(i);
-            s_aps[i].channel = WiFi.channel(i);
-            s_aps[i].auth = map_auth(WiFi.encryptionType(i));
+    int16_t total = WiFi.scanNetworks(false /*bloqueante*/, true /*ocultas*/);
+    int16_t n = total;
+    if (total > 0) {
+        /* A mesma rede (SSID) pode vir de varios pontos de acesso (dual-band,
+         * repetidor, mesh): mostra uma linha por nome, com o sinal mais forte,
+         * que tambem e o BSSID usado ao conectar. Redes ocultas ficam separadas. */
+        n = 0;
+        for (int16_t i = 0; i < total; i++) {
+            String ssid = WiFi.SSID(i);
+            int8_t rssi = WiFi.RSSI(i);
+            int16_t k = -1;
+            if (ssid.length())
+                for (int16_t j = 0; j < n; j++)
+                    if (ssid == s_aps[j].ssid) { k = j; break; }
+            if (k >= 0 && rssi <= s_aps[k].rssi) continue;   /* duplicada mais fraca */
+            if (k < 0) {
+                if (n >= WIFI_MAX_APS) continue;
+                k = n++;
+            }
+            strlcpy(s_aps[k].ssid, ssid.c_str(), sizeof s_aps[k].ssid);
+            memcpy(s_aps[k].bssid, WiFi.BSSID(i), 6);
+            s_aps[k].rssi = rssi;
+            s_aps[k].channel = WiFi.channel(i);
+            s_aps[k].auth = map_auth(WiFi.encryptionType(i));
         }
     }
     WiFi.scanDelete();
-    Serial.printf("scan: %d\n", n);
+    Serial.printf("scan: %d (%d redes distintas)\n", total, n);
     s_scan_result = n;
     s_scan_ready = true;
 }

@@ -5,8 +5,8 @@
  *   [ Poste 01   * Online                     (wifi) ]  cabecalho
  *   [  Tensao (V)          ][  Corrente (A)         ]
  *   [                      ][                       ]
- *   [    221.4             ][    0.452              ]  valores grandes
- *   [  Normal              ][                       ]
+ *   [    127.4             ][    0.452              ]  valores grandes
+ *   [                      ][  ~58 VA               ]
  *   [ DDS: poste_medicao                 Amostra #12 ]  rodape
  *
  * Fontes: Montserrat 12, 14, 18 e 48 (somente ASCII, sem acentos).
@@ -16,8 +16,6 @@
 
 #include <stdio.h>
 #include <string.h>
-
-typedef enum { LVL_OK, LVL_WARN, LVL_ALARM } level_t;
 
 typedef struct {
     lv_obj_t *value;
@@ -71,29 +69,6 @@ static lv_obj_t *dot_create(lv_obj_t *parent, int32_t size, lv_color_t color)
     lv_obj_set_style_bg_opa(d, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(d, color, 0);
     return d;
-}
-
-static lv_color_t level_color(level_t l)
-{
-    switch (l) {
-    case LVL_WARN:  return COL_FAIR;
-    case LVL_ALARM: return COL_WEAK;
-    default:        return COL_TEXT;
-    }
-}
-
-/* Faixas de normalidade (rede 220 V, +-10% = 198..242 V). */
-static level_t level_voltage(float v)
-{
-    if (v >= 198.0f && v <= 242.0f) return LVL_OK;
-    if (v >= 190.0f && v <= 250.0f) return LVL_WARN;
-    return LVL_ALARM;
-}
-
-static const char *level_voltage_txt(level_t l, float v)
-{
-    if (l == LVL_OK) return "Normal";
-    return v < 220.0f ? "Tensao baixa" : "Tensao alta";
 }
 
 /* ======================================================================== */
@@ -179,13 +154,9 @@ static void render(bool stale)
     const ui_pole_data_t *d = &s.data;
     char buf[24];
 
-    level_t lv = level_voltage(d->voltage_v);
     snprintf(buf, sizeof buf, "%.1f", d->voltage_v);
     lv_label_set_text(s.tiles[T_VOLT].value, buf);
-    lv_obj_set_style_text_color(s.tiles[T_VOLT].value, stale ? COL_MUTED : level_color(lv), 0);
-    lv_label_set_text(s.tiles[T_VOLT].note, level_voltage_txt(lv, d->voltage_v));
-    lv_obj_set_style_text_color(s.tiles[T_VOLT].note,
-                                stale || lv == LVL_OK ? COL_MUTED : level_color(lv), 0);
+    lv_obj_set_style_text_color(s.tiles[T_VOLT].value, stale ? COL_MUTED : COL_TEXT, 0);
 
     float a = d->current_a;
     snprintf(buf, sizeof buf, a < 10.0f ? "%.3f" : "%.2f", a);
